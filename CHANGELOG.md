@@ -5,6 +5,16 @@ All notable changes to this project are documented here. Versions follow
 minor odometer-style once patch would reach double digits (e.g.
 `0.4.9 + 0.0.4 = 0.5.3`, not `0.4.13`).
 
+## [1.7.2] - 2026-12-03
+
+### Fixed
+- **Picker stuck on "Scan failed, retrying..." after pressing Back during a connection attempt.**
+  Tapping a network starts `WiFi.begin()`; pressing Back went straight back to the picker
+  while the radio was still trying to join, so every new scan came back empty or failed,
+  and Rescan didn't help. Back now cancels the attempt with a full radio restart first;
+  Rescan restarts the radio too when not connected; and repeated scan failures restart it
+  instead of retrying forever. Seen on the 2.8" CYD.
+
 ## [1.6.8] - 2026-10-24
 
 ### Fixed

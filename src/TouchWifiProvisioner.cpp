@@ -485,6 +485,13 @@ void TouchWifiProvisioner::loop() {
         populateNetworkList();
       } else if (found == WIFI_SCAN_FAILED) {
         reportStatus(TR(S_SCAN_FAILED));
+        // Retrying straight away can fail forever (radio busy, e.g. still
+        // trying to join a network): every few failures, restart the radio.
+        if (++_emptyScanRetries > MAX_EMPTY_SCAN_RETRIES && WiFi.status() != WL_CONNECTED) {
+          Serial.println("[TouchWifiProvisioner] Scans keep failing - restarting the radio");
+          resetRadio();
+          _emptyScanRetries = 0;
+        }
         WiFi.scanNetworks(true, false, false, SCAN_MS_PER_CHAN);
       }
       break;
@@ -801,6 +808,9 @@ void TouchWifiProvisioner::onListButtonLongPressed(lv_event_t *e) {
 void TouchWifiProvisioner::onRescanClicked(lv_event_t *e) {
   lv_obj_clean(_list);
   _emptyScanRetries = 0;
+  // Not connected: start the radio afresh, in case it was left mid-connect or
+  // stuck failing scans. (Connected - opened with openPicker() - keep the link.)
+  if (WiFi.status() != WL_CONNECTED) resetRadio();
   WiFi.scanNetworks(true, false, false, SCAN_MS_PER_CHAN);
   _state = State::Scanning;
   reportStatus(TR(S_SCANNING_NETWORKS));
@@ -813,6 +823,13 @@ void TouchWifiProvisioner::onConnectClicked(lv_event_t *e) {
 }
 
 void TouchWifiProvisioner::onBackClicked(lv_event_t *e) {
+  // Back while a connection attempt is still running: the radio keeps trying to
+  // join that network, and every scan the picker starts meanwhile comes back
+  // empty or fails ("Scan failed, retrying..." forever). Stop it properly first.
+  if (_state == State::ConnectingFromPicker) {
+    Serial.printf("[TouchWifiProvisioner] Connection to \"%s\" cancelled\n", _pendingSsid.c_str());
+    resetRadio();
+  }
   showPicker();
 }
 
